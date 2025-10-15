@@ -30,6 +30,7 @@ from ml_engine import create_ml_routes
 from email_service import create_email_routes
 from data_processing import create_data_processing_routes
 from advanced_recommendations import create_advanced_recommendation_routes
+from llm_client import generate_text, LLMError
 
 # Initialize managers
 auth_manager = AuthManager(app, db)
@@ -75,7 +76,7 @@ def recommend():
         db.session.commit()
 
         # Use enhanced scraper to get products
-        products = scraper.scrape_all_platforms(product_type, max_results_per_platform=5)
+        products = scraper.scrape_all_platforms(product_type, max_results_per_platform=15)
         
         # Filter by budget
         filtered_products = [
@@ -123,6 +124,26 @@ def recommend():
 
         # Sort by price
         filtered_products.sort(key=lambda x: x.get("price", 0))
+
+        # If requested, enrich products with an LLM-generated short summary/reason
+        if use_nlp:
+            for product in filtered_products:
+                try:
+                    prompt = (
+                        f"Write a single-sentence buyer-friendly reason to consider the product:\n"
+                        f"Name: {product.get('name','')}; Platform: {product.get('platform','')}; "
+                        f"Price: ${product.get('price',0):.2f}; Budget: ${budget:.2f}. "
+                        "Keep it concise (1 sentence)."
+                    )
+                    summary = generate_text(prompt, max_output_tokens=60)
+                    product['nlp_summary'] = summary.strip()
+                except LLMError as e:
+                    # No provider configured or API error - skip enrichment
+                    print(f"LLM error: {e}")
+                    product['nlp_summary'] = None
+                except Exception as e:
+                    print(f"Unexpected LLM error: {e}")
+                    product['nlp_summary'] = None
 
         return jsonify(filtered_products[:15])  # Return top 15 results
 

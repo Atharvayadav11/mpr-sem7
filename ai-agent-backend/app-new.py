@@ -64,7 +64,7 @@ def recommend():
         db.session.commit()
 
         # Use enhanced scraper to get products
-        products = scraper.scrape_all_platforms(product_type, max_results_per_platform=5)
+        products = scraper.scrape_all_platforms(product_type, max_results_per_platform=10)
         
         # Filter by budget
         filtered_products = [
